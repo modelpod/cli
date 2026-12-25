@@ -1,0 +1,7 @@
+dist/
+out/
+npm/dist/
+python/dist/
+/modelpod
+*.exe
+.DS_Store

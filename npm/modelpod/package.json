@@ -1,0 +1,43 @@
+{
+  "name": "modelpod",
+  "version": "0.0.0",
+  "description": "AI creative studio CLI for ModelPod: images, 4K video, talking avatars, voiceovers, Characters & Brand Kits",
+  "homepage": "https://www.modelpod.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/modelpod/cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/modelpod/cli/issues"
+  },
+  "license": "MIT",
+  "bin": {
+    "modelpod": "bin/modelpod.js"
+  },
+  "files": [
+    "bin/modelpod.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "modelpod",
+    "cli",
+    "ai",
+    "mcp",
+    "image-generation",
+    "video-generation",
+    "talking-avatar",
+    "voiceover"
+  ],
+  "optionalDependencies": {
+    "@modelpod/cli-darwin-arm64": "0.0.0",
+    "@modelpod/cli-darwin-x64": "0.0.0",
+    "@modelpod/cli-linux-arm64": "0.0.0",
+    "@modelpod/cli-linux-x64": "0.0.0",
+    "@modelpod/cli-win32-arm64": "0.0.0",
+    "@modelpod/cli-win32-x64": "0.0.0"
+  }
+}

@@ -1,0 +1,104 @@
+# GoReleaser configuration for the modelpod CLI.
+# Validate with:  goreleaser check
+# Dry run with:   goreleaser release --snapshot --clean --skip=sign,sbom
+version: 2
+
+project_name: modelpod
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: modelpod
+    main: ./cmd/modelpod
+    binary: modelpod
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.commit={{ .ShortCommit }}
+      - -X main.date={{ .CommitDate }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: modelpod
+    ids: [modelpod]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot+{{ .ShortCommit }}"
+
+sboms:
+  - id: archive
+    artifacts: archive
+
+signs:
+  - id: cosign
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - --bundle=${signature}
+      - ${artifact}
+      - --yes
+    output: true
+
+changelog:
+  sort: asc
+  use: github
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "^ci:"
+
+release:
+  github:
+    owner: modelpod
+    name: cli
+  prerelease: auto
+
+homebrew_casks:
+  - name: modelpod
+    ids: [modelpod]
+    binaries: [modelpod]
+    repository:
+      owner: modelpod
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    directory: Casks
+    homepage: https://www.modelpod.ai
+    description: AI creative studio CLI for ModelPod (images, 4K video, avatars, voiceovers)
+    license: MIT
+    skip_upload: auto
+    commit_author:
+      name: modelpod-release-bot
+      email: release@modelpod.ai
+    generate_completions_from_executable:
+      shell_parameter_format: cobra
+      shells: [bash, zsh, fish]
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/modelpod"]
+          end

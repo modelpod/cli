@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Enforce English-only (ASCII) Conventional Commits across the repository.
+MSG_FILE="${1:-}"
+if [[ -z "$MSG_FILE" || ! -f "$MSG_FILE" ]]; then
+  echo "Usage: $0 <commit-msg-file>" >&2
+  exit 2
+fi
+
+CLEAN_MSG="$(awk '/^# ------------------------ >8 ------------------------$/{exit} !/^#/{print}' "$MSG_FILE")"
+SUBJECT="$(printf '%s\n' "$CLEAN_MSG" | sed -n '/[^[:space:]]/{p;q;}')"
+
+if [[ -z "$SUBJECT" ]]; then
+  echo "ERROR: Commit message cannot be empty." >&2
+  exit 1
+fi
+
+if printf '%s\n' "$CLEAN_MSG" | LC_ALL=C grep -q '[^[:print:][:space:]]'; then
+  echo "ERROR: Commit message must be in English (ASCII characters only)." >&2
+  echo "  Got subject: $SUBJECT" >&2
+  echo "  Example:     feat(cli): add video draft promotion command" >&2
+  exit 1
+fi
+
+if [[ "$SUBJECT" =~ ^(Merge\ |Revert\ |(fixup|squash|amend)!\ ) ]]; then
+  exit 0
+fi
+
+CONVENTIONAL_RE='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/, -]+\))?!?: [A-Za-z0-9].*$'
+if ! [[ "$SUBJECT" =~ $CONVENTIONAL_RE ]]; then
+  echo "ERROR: Commit subject must follow English Conventional Commits format." >&2
+  echo "  Got:      $SUBJECT" >&2
+  echo "  Expected: <type>(<scope>): <description>" >&2
+  echo "  Types:    feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert" >&2
+  exit 1
+fi
