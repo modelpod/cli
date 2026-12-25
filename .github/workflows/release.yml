@@ -67,6 +67,7 @@ jobs:
   npm:
     needs: goreleaser
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: npm
     permissions:
       contents: read
@@ -90,12 +91,72 @@ jobs:
             exit 1
           fi
       - run: chmod +x npm/dist/cli-*/bin/modelpod* npm/dist/modelpod/bin/modelpod.js
-      - name: publish
+      - name: publish platform binary packages
         run: |
+          set -euo pipefail
           for dir in npm/dist/cli-*; do
+            name="$(node -p "require('./$dir/package.json').name")"
+            version="$(node -p "require('./$dir/package.json').version")"
+            if npm view "${name}@${version}" version --registry=https://registry.npmjs.org --prefer-online >/dev/null 2>&1; then
+              echo "Skipping ${name}@${version} (already published)"
+              continue
+            fi
             (cd "$dir" && npm publish --provenance --access public)
           done
-          (cd npm/dist/modelpod && npm publish --provenance --access public)
+      - name: wait for platform packages on npm registry
+        run: |
+          set -euo pipefail
+          # npm processes tarballs asynchronously after publish; small wrapper
+          # packages can become live before larger binary packages unless we wait.
+          version="$(node -p "require('./npm/dist/modelpod/package.json').version")"
+          pkgs="$(node -p "Object.keys(require('./npm/dist/modelpod/package.json').optionalDependencies || {}).join('\n')")"
+          deadline=$((SECONDS + 600))
+          for pkg in $pkgs; do
+            echo "Waiting for ${pkg}@${version} to become downloadable on registry.npmjs.org..."
+            while true; do
+              tarball="$(npm view "${pkg}@${version}" dist.tarball --registry=https://registry.npmjs.org --prefer-online 2>/dev/null || true)"
+              if [ -n "$tarball" ] && curl -fsI "$tarball" >/dev/null 2>&1; then
+                echo "Ready: ${pkg}@${version} ($tarball)"
+                break
+              fi
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "::error::Timed out waiting for ${pkg}@${version} on npm registry" >&2
+                exit 1
+              fi
+              sleep 10
+            done
+          done
+      - name: publish wrapper package
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./npm/dist/modelpod/package.json').version")"
+          if npm view "modelpod@${version}" version --registry=https://registry.npmjs.org --prefer-online >/dev/null 2>&1; then
+            echo "Skipping modelpod@${version} (already published)"
+          else
+            (cd npm/dist/modelpod && npm publish --provenance --access public)
+          fi
+      - name: verify live npm install
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./npm/dist/modelpod/package.json').version")"
+          deadline=$((SECONDS + 300))
+          while true; do
+            latest="$(npm view modelpod dist-tags.latest --registry=https://registry.npmjs.org --prefer-online 2>/dev/null || true)"
+            tarball="$(npm view "modelpod@${version}" dist.tarball --registry=https://registry.npmjs.org --prefer-online 2>/dev/null || true)"
+            if [ -n "$tarball" ] && curl -fsI "$tarball" >/dev/null 2>&1 && { [ "$latest" = "$version" ] || [[ "$version" == *-* ]]; }; then
+              echo "Ready: modelpod@${version} (latest=${latest})"
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::Timed out waiting for modelpod@${version} on npm registry" >&2
+              exit 1
+            fi
+            sleep 10
+          done
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --no-audit --no-fund --prefer-online --registry=https://registry.npmjs.org "modelpod@${version}"
+          "$work/node_modules/.bin/modelpod" version
 
   pypi:
     needs: goreleaser
