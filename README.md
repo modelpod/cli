@@ -87,6 +87,11 @@ modelpod video promote "$job" --resolution 1080p --max-credits 300 -o ./out
 modelpod voiceover "Welcome to ModelPod Creative Studio." --voice nova --format mp3 -o ./out
 modelpod voiceover --mode stt --audio-asset-id ast_audio_1
 
+# Async Studio Audio (Seed Audio 1.5): t2a, v2a, 30-lang dubbing, 3-stem separation
+modelpod audio 'Narrator: "Welcome back." Soft rain outside.' --capability t2a -o ./out
+modelpod audio --capability dubbing --video-asset-id ast_vid_1 --target-language ja --yes -o ./out
+modelpod audio --capability separation --audio-asset-id ast_audio_1 -o ./out
+
 # Lip-synced UGC talking avatar using a saved Character
 modelpod avatar --character chr_presenter_1 --script "Here is how we cut video iteration cost by 60%." --yes -o ./out
 
@@ -110,6 +115,7 @@ modelpod assets search "coffee" --type image
 | `video <prompt> [-m] [--tier] [--duration] [--resolution] [--asset-id] [--character]` | Generate video (T2V / I2V / R2V / 480p draft) |
 | `video promote <draft-job-id> [--resolution 1080p]` | Upgrade approved 480p draft to final 1080p |
 | `voiceover [text] [--mode tts\|stt] [--voice] [--character] [--format]` | Synthesize TTS voiceover or transcribe STT subtitles |
+| `audio [prompt] [--capability t2a\|v2a\|dubbing\|separation] [-m] [--video-asset-id] [--audio-asset-id] [--target-language]` | Async Studio audio: voiced scenes, video scoring, 30-lang dubbing & stem separation |
 | `avatar [--character \| --portrait-asset-id \| --portrait-url] [--script \| --audio-asset-id]` | Create lip-synced talking-avatar videos |
 | `job get <id>` / `job wait <id> [-o dir] [--timeout]` | Inspect or poll async jobs and download outputs |
 | `assets search [query] [--type] [--tag] [--since]` | Recall saved images, videos, and audio across sessions |

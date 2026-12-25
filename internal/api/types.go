@@ -78,7 +78,7 @@ type PublicModelResolutionRoute struct {
 	UnitLabel  string  `json:"unit_label"`
 }
 
-// --- MCP Tool Inputs & Outputs (all 14 ModelPod MCP tools) ---
+// --- MCP Tool Inputs & Outputs (ModelPod MCP tools) ---
 
 type CreateImageInput struct {
 	Prompt       string   `json:"prompt"`
@@ -132,6 +132,25 @@ type GenerateVoiceoverInput struct {
 	Model          string  `json:"model,omitempty"`
 }
 
+type CreateAudioInput struct {
+	Capability     string   `json:"capability,omitempty"`
+	Prompt         string   `json:"prompt,omitempty"`
+	Model          string   `json:"model,omitempty"`
+	Variant        string   `json:"variant,omitempty"`
+	VideoAssetID   string   `json:"video_asset_id,omitempty"`
+	VideoURL       string   `json:"video_url,omitempty"`
+	AudioAssetID   string   `json:"audio_asset_id,omitempty"`
+	AudioURL       string   `json:"audio_url,omitempty"`
+	AudioAssetIDs  []string `json:"audio_asset_ids,omitempty"`
+	AudioURLs      []string `json:"audio_urls,omitempty"`
+	ImageAssetIDs  []string `json:"image_asset_ids,omitempty"`
+	ImageURLs      []string `json:"image_urls,omitempty"`
+	CharacterIDs   []string `json:"character_ids,omitempty"`
+	TargetLanguage string   `json:"target_language,omitempty"`
+	OutputFormat   string   `json:"output_format,omitempty"`
+	Duration       int      `json:"duration,omitempty"`
+}
+
 type CreateTalkingAvatarInput struct {
 	PortraitAssetID string `json:"portrait_asset_id,omitempty"`
 	PortraitURL     string `json:"portrait_url,omitempty"`
@@ -170,13 +189,16 @@ type VoiceoverOutput struct {
 }
 
 type EstimateCreditsInput struct {
-	Tool       string `json:"tool,omitempty"`
-	Model      string `json:"model,omitempty"`
-	Variant    string `json:"variant,omitempty"`
-	Tier       string `json:"tier,omitempty"`
-	Duration   int    `json:"duration,omitempty"`
-	Resolution string `json:"resolution,omitempty"`
-	N          int    `json:"n,omitempty"`
+	Tool         string `json:"tool,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Capability   string `json:"capability,omitempty"`
+	Variant      string `json:"variant,omitempty"`
+	Tier         string `json:"tier,omitempty"`
+	Duration     int    `json:"duration,omitempty"`
+	Resolution   string `json:"resolution,omitempty"`
+	VideoAssetID string `json:"video_asset_id,omitempty"`
+	AudioAssetID string `json:"audio_asset_id,omitempty"`
+	N            int    `json:"n,omitempty"`
 }
 
 type EstimateCreditsOutput struct {
@@ -195,6 +217,7 @@ type AssetSummary struct {
 	URL          string `json:"url,omitempty"`
 	ThumbnailURL string `json:"thumbnail_url,omitempty"`
 	Title        string `json:"title,omitempty"`
+	Layer        string `json:"layer,omitempty"`
 	Path         string `json:"path,omitempty"`
 }
 

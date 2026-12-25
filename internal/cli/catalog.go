@@ -163,12 +163,12 @@ func (a *App) newCapabilitiesCmd(flags *globalFlags) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&category, "category", "", "filter: image, image_edit, video, avatar, audio, audio_tts, audio_stt")
+	cmd.Flags().StringVar(&category, "category", "", "filter: image, image_edit, video, avatar, audio, audio_tts, audio_stt, audio_generation")
 	return cmd
 }
 
 func (a *App) newCostCmd(flags *globalFlags) *cobra.Command {
-	var tool, model, variant, tier, resolution string
+	var tool, model, capability, variant, tier, resolution, videoAssetID, audioAssetID string
 	var duration, n int
 	cmd := &cobra.Command{
 		Use:   "cost",
@@ -186,13 +186,16 @@ func (a *App) newCostCmd(flags *globalFlags) *cobra.Command {
 				return err
 			}
 			res, err := c.EstimateCredits(cmd.Context(), api.EstimateCreditsInput{
-				Tool:       tool,
-				Model:      model,
-				Variant:    variant,
-				Tier:       tier,
-				Duration:   duration,
-				Resolution: resolution,
-				N:          n,
+				Tool:         tool,
+				Model:        model,
+				Capability:   capability,
+				Variant:      variant,
+				Tier:         tier,
+				Duration:     duration,
+				Resolution:   resolution,
+				VideoAssetID: videoAssetID,
+				AudioAssetID: audioAssetID,
+				N:            n,
 			})
 			if err != nil {
 				return err
@@ -210,12 +213,15 @@ func (a *App) newCostCmd(flags *globalFlags) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&tool, "tool", "", "tool: create_image, edit_image, create_video, promote_video_draft, generate_voiceover, create_talking_avatar")
+	cmd.Flags().StringVar(&tool, "tool", "", "tool: create_image, edit_image, create_video, promote_video_draft, generate_voiceover, create_audio, create_talking_avatar")
 	cmd.Flags().StringVarP(&model, "model", "m", "", "Studio product_id or concrete model_id")
+	cmd.Flags().StringVar(&capability, "capability", "", "capability for multi-capability models (e.g. t2a, v2a, dubbing, separation)")
 	cmd.Flags().StringVar(&variant, "variant", "", "model variant (standard, lite, hd, saver)")
 	cmd.Flags().StringVar(&tier, "tier", "", "video tier (fast, cinema, long, draft)")
-	cmd.Flags().IntVar(&duration, "duration", 0, "video or avatar duration in seconds")
+	cmd.Flags().IntVar(&duration, "duration", 0, "video, audio, or avatar duration in seconds")
 	cmd.Flags().StringVar(&resolution, "resolution", "", "resolution (480p, 720p, 1080p, 4k)")
+	cmd.Flags().StringVar(&videoAssetID, "video-asset-id", "", "saved video asset_id for create_audio v2a/dubbing quote")
+	cmd.Flags().StringVar(&audioAssetID, "audio-asset-id", "", "saved audio asset_id for create_audio separation quote")
 	cmd.Flags().IntVarP(&n, "n", "n", 0, "number of images")
 	return cmd
 }

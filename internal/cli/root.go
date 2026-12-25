@@ -149,6 +149,7 @@ func (a *App) newRoot(flags *globalFlags) *cobra.Command {
 		a.newEditCmd(flags),
 		a.newVideoCmd(flags),
 		a.newVoiceoverCmd(flags),
+		a.newAudioCmd(flags),
 		a.newAvatarCmd(flags),
 		a.newJobCmd(flags),
 		a.newAssetsCmd(flags),

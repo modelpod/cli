@@ -71,6 +71,11 @@ modelpod video promote "$job" --resolution 1080p --max-credits 300 -o ./out
 modelpod voiceover "欢迎来到 ModelPod 创意工作室。" --voice nova --format mp3 -o ./out
 modelpod voiceover --mode stt --audio-asset-id ast_audio_1
 
+# 异步音频创作（Seed Audio 1.5：文生音频 / 视频配乐 / 30 语种视频译配 / 三轨分离）
+modelpod audio '旁白：“欢迎来到新品发布现场。” 伴随柔和雨声环境音。' --capability t2a -o ./out
+modelpod audio --capability dubbing --video-asset-id ast_vid_1 --target-language en --yes -o ./out
+modelpod audio --capability separation --audio-asset-id ast_audio_1 -o ./out
+
 # 口播数字人视频
 modelpod avatar --character chr_presenter_1 --script "3 分钟做出一条高转化电商口播广告。" --yes -o ./out
 

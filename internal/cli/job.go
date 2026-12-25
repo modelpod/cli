@@ -167,7 +167,11 @@ func (r *runtime) renderJobResult(ctx context.Context, res api.CheckJobOutput, d
 			if a.Path != "" {
 				loc = a.Path
 			}
-			rows = append(rows, []string{a.AssetID, a.Type, loc})
+			kind := a.Type
+			if a.Layer != "" {
+				kind = fmt.Sprintf("%s (%s)", a.Type, a.Layer)
+			}
+			rows = append(rows, []string{a.AssetID, kind, loc})
 		}
 		r.p.Table([]string{"ASSET ID", "TYPE", "OUTPUT"}, rows)
 	}

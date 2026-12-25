@@ -384,6 +384,131 @@ func (a *App) newVoiceoverCmd(flags *globalFlags) *cobra.Command {
 	return cmd
 }
 
+func (a *App) newAudioCmd(flags *globalFlags) *cobra.Command {
+	var capability, model, variant, videoAssetID, videoURL, audioAssetID, audioURL, targetLang, format string
+	var audioAssetIDs, audioURLs, imageAssetIDs, imageURLs, characters []string
+	var duration int
+
+	cmd := &cobra.Command{
+		Use:   "audio [prompt]",
+		Short: "Generate studio audio, video scoring, 30-lang dubbing, or 3-stem separation",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			r, err := a.initRuntime(cmd, flags)
+			if err != nil {
+				return err
+			}
+			prompt := ""
+			if len(args) == 1 {
+				prompt = strings.TrimSpace(args[0])
+			}
+
+			capKey := strings.ToLower(strings.TrimSpace(capability))
+			if capKey == "" {
+				switch {
+				case strings.TrimSpace(targetLang) != "":
+					capKey = "dubbing"
+				case strings.TrimSpace(videoAssetID) != "" || strings.TrimSpace(videoURL) != "":
+					capKey = "v2a"
+				case strings.TrimSpace(audioAssetID) != "" || strings.TrimSpace(audioURL) != "":
+					capKey = "separation"
+				default:
+					capKey = "t2a"
+				}
+			}
+
+			switch capKey {
+			case "t2a":
+				if prompt == "" {
+					return exitcode.New(exitcode.Validation, "t2a mode requires a prompt argument with spoken dialogue in quotes")
+				}
+				if (len(audioAssetIDs) > 0 || len(audioURLs) > 0) && (len(imageAssetIDs) > 0 || len(imageURLs) > 0) {
+					return exitcode.New(exitcode.Validation, "t2a cannot combine reference audio (--ref-audio-*) and reference image (--ref-image-*)")
+				}
+			case "v2a":
+				if videoAssetID == "" && videoURL == "" {
+					return exitcode.New(exitcode.Validation, "v2a mode requires --video-asset-id or --video-url")
+				}
+				if prompt == "" {
+					return exitcode.New(exitcode.Validation, "v2a mode requires a prompt argument")
+				}
+			case "dubbing":
+				if videoAssetID == "" && videoURL == "" {
+					return exitcode.New(exitcode.Validation, "dubbing mode requires --video-asset-id or --video-url")
+				}
+				if strings.TrimSpace(targetLang) == "" {
+					return exitcode.New(exitcode.Validation, "dubbing mode requires --target-language (e.g. en, zh, ja, es-ES)")
+				}
+			case "separation":
+				if audioAssetID == "" && audioURL == "" {
+					return exitcode.New(exitcode.Validation, "separation mode requires --audio-asset-id or --audio-url")
+				}
+			default:
+				return exitcode.New(exitcode.Validation, "unknown --capability %q (allowed: t2a, v2a, dubbing, separation)", capKey)
+			}
+
+			format = strings.ToLower(strings.TrimSpace(format))
+			if format != "" && format != "mp3" && format != "wav" {
+				return exitcode.New(exitcode.Validation, "--format must be mp3 or wav")
+			}
+
+			c, _, err := r.client()
+			if err != nil {
+				return err
+			}
+			if err := r.runSpendGuard(cmd.Context(), c, api.EstimateCreditsInput{
+				Tool:         "create_audio",
+				Model:        model,
+				Capability:   capKey,
+				Variant:      variant,
+				Duration:     duration,
+				VideoAssetID: videoAssetID,
+				AudioAssetID: audioAssetID,
+			}); err != nil {
+				return err
+			}
+			created, err := c.CreateAudio(cmd.Context(), api.CreateAudioInput{
+				Capability:     capKey,
+				Prompt:         prompt,
+				Model:          model,
+				Variant:        variant,
+				VideoAssetID:   videoAssetID,
+				VideoURL:       videoURL,
+				AudioAssetID:   audioAssetID,
+				AudioURL:       audioURL,
+				AudioAssetIDs:  audioAssetIDs,
+				AudioURLs:      audioURLs,
+				ImageAssetIDs:  imageAssetIDs,
+				ImageURLs:      imageURLs,
+				CharacterIDs:   characters,
+				TargetLanguage: targetLang,
+				OutputFormat:   format,
+				Duration:       duration,
+			})
+			if err != nil {
+				return err
+			}
+			return r.finishAsyncJob(cmd.Context(), c, created, 6*time.Second)
+		},
+	}
+	cmd.Flags().StringVar(&capability, "capability", "", "audio capability: t2a, v2a, dubbing, separation (inferred if omitted)")
+	cmd.Flags().StringVarP(&model, "model", "m", "", "audio product_id (default seed-audio-1.5) or concrete model_id")
+	cmd.Flags().StringVar(&variant, "variant", "", "model variant (default standard)")
+	cmd.Flags().StringVar(&videoAssetID, "video-asset-id", "", "saved video asset_id for v2a or dubbing")
+	cmd.Flags().StringVar(&videoURL, "video-url", "", "public https:// MP4/MOV video URL for v2a or dubbing")
+	cmd.Flags().StringVar(&audioAssetID, "audio-asset-id", "", "saved audio asset_id for separation")
+	cmd.Flags().StringVar(&audioURL, "audio-url", "", "public https:// MP3/WAV audio URL for separation")
+	cmd.Flags().StringSliceVar(&audioAssetIDs, "ref-audio-asset-id", nil, "reference voice audio asset_id(s) for voice cloning (up to 6)")
+	cmd.Flags().StringSliceVar(&audioURLs, "ref-audio-url", nil, "reference voice https:// audio URL(s) (up to 6)")
+	cmd.Flags().StringSliceVar(&imageAssetIDs, "ref-image-asset-id", nil, "scene reference image asset_id for t2a (max 1)")
+	cmd.Flags().StringSliceVar(&imageURLs, "ref-image-url", nil, "scene reference https:// image URL for t2a (max 1)")
+	cmd.Flags().StringSliceVar(&characters, "character", nil, "saved character_id(s) for t2a scene reference")
+	cmd.Flags().StringVar(&targetLang, "target-language", "", "target language code for dubbing (e.g. zh, en, ja, ko, es-ES)")
+	cmd.Flags().StringVar(&format, "format", "mp3", "output audio format: mp3 or wav")
+	cmd.Flags().IntVar(&duration, "duration", 0, "optional expected duration in seconds for credit estimation")
+	return cmd
+}
+
 func (a *App) newAvatarCmd(flags *globalFlags) *cobra.Command {
 	var portraitAssetID, portraitURL, characterID, script, voice, audioAssetID, audioURL, model, variant string
 

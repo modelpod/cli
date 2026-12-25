@@ -164,6 +164,12 @@ func (c *Client) GenerateVoiceover(ctx context.Context, in GenerateVoiceoverInpu
 	return out, err
 }
 
+func (c *Client) CreateAudio(ctx context.Context, in CreateAudioInput) (AsyncJobCreatedOutput, error) {
+	var out AsyncJobCreatedOutput
+	err := c.CallTool(ctx, "create_audio", in, &out, true)
+	return out, err
+}
+
 func (c *Client) CreateTalkingAvatar(ctx context.Context, in CreateTalkingAvatarInput) (AsyncJobCreatedOutput, error) {
 	var out AsyncJobCreatedOutput
 	err := c.CallTool(ctx, "create_talking_avatar", in, &out, true)

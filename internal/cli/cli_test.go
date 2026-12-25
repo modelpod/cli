@@ -251,3 +251,69 @@ func TestMemoryCatalogAuthAndConfigCommands(t *testing.T) {
 		t.Fatalf("error echoed secret: %s", errBuf.String())
 	}
 }
+
+func TestStudioAudioCommandAndLayeredOutput(t *testing.T) {
+	var capturedCreateArgs map[string]any
+	var assetURL string
+	app, out, errBuf, dlURL := newTestHarness(t, func(tool string, args map[string]any) (any, bool) {
+		switch tool {
+		case "estimate_credits":
+			return api.EstimateCreditsOutput{
+				Model:            "seed-audio-1.5-separation",
+				Category:         "audio_generation",
+				EstimatedCredits: 15,
+				EstimatedUSD:     0.15,
+				AvailableCredits: 500,
+				CanAfford:        true,
+			}, false
+		case "create_audio":
+			capturedCreateArgs = args
+			return api.AsyncJobCreatedOutput{
+				JobID:          "job_aud_cli_1",
+				Status:         "processing",
+				Model:          "seed-audio-1.5-separation",
+				CreditsCharged: 15,
+			}, false
+		case "check_job":
+			return api.CheckJobOutput{
+				JobID:          "job_aud_cli_1",
+				ToolName:       "create_audio",
+				Model:          "seed-audio-1.5-separation",
+				Status:         "completed",
+				CreditsCharged: 15,
+				Assets: []api.AssetSummary{
+					{AssetID: "ast_s1", Type: "audio", Layer: "speaker", URL: assetURL},
+					{AssetID: "ast_s2", Type: "audio", Layer: "sfx", URL: assetURL},
+					{AssetID: "ast_s3", Type: "audio", Layer: "bgm", URL: assetURL},
+				},
+			}, false
+		default:
+			return "unexpected tool " + tool, true
+		}
+	})
+	assetURL = dlURL
+
+	// 1. separation 自动推断与三轨输出展示
+	code := app.Run(context.Background(), []string{
+		"audio", "--audio-asset-id", "ast_mix_1", "--format", "wav",
+	})
+	if code != exitcode.OK {
+		t.Fatalf("expected OK, got %d: %s", code, errBuf.String())
+	}
+	if capturedCreateArgs["capability"] != "separation" || capturedCreateArgs["output_format"] != "wav" {
+		t.Fatalf("unexpected create_audio args: %#v", capturedCreateArgs)
+	}
+	if !strings.Contains(out.String(), "audio (speaker)") || !strings.Contains(out.String(), "audio (bgm)") {
+		t.Fatalf("expected layered stem labels in table output, got:\n%s", out.String())
+	}
+
+	// 2. dubbing 缺少 --target-language 返回 Validation 退出码
+	out.Reset()
+	errBuf.Reset()
+	code = app.Run(context.Background(), []string{
+		"audio", "--capability", "dubbing", "--video-asset-id", "ast_vid_1",
+	})
+	if code != exitcode.Validation {
+		t.Fatalf("expected Validation (8), got %d: %s", code, errBuf.String())
+	}
+}
